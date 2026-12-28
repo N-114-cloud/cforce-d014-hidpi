@@ -109,6 +109,7 @@ enum Agent {
     try ensure(
       b.approvedBase && v != 0 && getppid() == parent && CGDisplayVendorNumber(v) == 0x5a53
         && CGDisplayModelNumber(v) == 0x0810, "未确认连接")
+    logLine("\(Date()) 连接前匹配已知独立布局=\(wakeLayout(b, v).detached)")
     try show(b, v)
     if CommandLine.arguments.last == "limited" {
       alarm(64)
@@ -120,7 +121,8 @@ enum Agent {
       return
     }
     alarm(0)
-    var misses = 0
+    let monitor = WakeMonitor()
+    logLine("\(Date()) CFORCE 1.2 唤醒监测已启动")
     var nextSignal = now() + 10
     while getppid() == parent {
       tick(2)
@@ -132,19 +134,35 @@ enum Agent {
         return CGDisplayIsAsleep(b.primary.id) == 0 && CGDisplayIsAsleep(b.secondary.id) == 0
       }
       if !awake {
-        misses = 0
+        monitor.policy.sleep()
         nextSignal = 0
         continue
       }
-      var valid = autoreleasepool { geometry(b, v) }
-      if valid && now() >= nextSignal {
+      let aligned = autoreleasepool { geometry(b, v) }
+      var valid = aligned
+      if aligned && now() >= nextSignal {
         valid = autoreleasepool { (try? wires(b)) == true }
         if valid { nextSignal = now() + 180 }
       }
-      misses = valid ? 0 : misses + 1
-      if misses >= 3 {
-        logLine("两屏不再符合条件，结束副屏镜像")
+      let state = valid ? nil : autoreleasepool { wakeLayout(b, v) }
+      switch monitor.policy.step(at: now(), valid: valid, layout: state) {
+      case .wait: continue
+      case .stop:
+        logLine("\(Date()) 停止镜像，几何匹配=\(aligned)，布局=\(String(describing: state))")
         return
+      case .repair:
+        // Reconfirm the live hardware and the detached pair before reusing the existing source.
+        guard getppid() == parent, wakeLayout(b, v).detached else {
+          if geometry(b, v) { continue }
+          logLine("\(Date()) 副屏状态变化，取消本次恢复")
+          return
+        }
+        logLine("\(Date()) 唤醒后副屏回到 900×1440，虚拟屏在左侧，重新连接一次")
+        alarm(18)
+        try show(b, v)
+        alarm(0)
+        nextSignal = now() + 10
+        logLine("\(Date()) 已复核唤醒后的副屏与交界线")
       }
     }
   }

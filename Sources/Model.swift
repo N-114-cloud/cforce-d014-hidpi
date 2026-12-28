@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 struct Mode: Equatable, Codable {
@@ -36,4 +37,62 @@ extension Snapshot {
 func dimensions(_ m: Mode?) -> Bool {
   guard let m else { return false }
   return m.w == 810 && m.h == 1440 && m.pw == 1620 && m.ph == 2880
+}
+
+// The only auto-repairable layout is the unmirrored fallback observed after wake.
+struct WakeLayout {
+  var sameDevices: Bool, originalModes: Bool, unmirrored: Bool
+  var panel: CGRect, source: CGRect
+  var detached: Bool {
+    sameDevices && originalModes && unmirrored
+      && panel == CGRect(x: 2560, y: 0, width: 900, height: 1440)
+      && source == CGRect(x: -810, y: 0, width: 810, height: 1440)
+  }
+}
+enum WakeAction { case wait, repair, stop }
+struct WakeGate {
+  private var asleep = false
+  private var deadline: Double = -.infinity
+  private var lastRepair: Double = -.infinity
+  private var healthySince: Double?
+  private var misses = 0
+  private var detachedSamples = 0
+
+  mutating func sleep() {
+    asleep = true
+    misses = 0
+    detachedSamples = 0
+    healthySince = nil
+    deadline = -.infinity
+  }
+  mutating func wake(at time: Double) {
+    asleep = false
+    deadline = time + 300
+    misses = 0
+    detachedSamples = 0
+    healthySince = nil
+  }
+  mutating func step(at time: Double, valid: Bool, layout: WakeLayout?) -> WakeAction {
+    if asleep { wake(at: time) }
+    if valid {
+      misses = 0
+      detachedSamples = 0
+      if let since = healthySince {
+        if time - since >= 30 { deadline = -.infinity }
+      } else { healthySince = time }
+      return .wait
+    }
+    healthySince = nil
+    misses += 1
+    detachedSamples = layout?.detached == true ? detachedSamples + 1 : 0
+    guard misses >= 3 else { return .wait }
+    guard time <= deadline, time - lastRepair >= 180 else { return .stop }
+    // Allow a short period for the display link to settle during wake.
+    if detachedSamples < 3 { return misses < 6 ? .wait : .stop }
+    deadline = -.infinity
+    lastRepair = time
+    misses = 0
+    detachedSamples = 0
+    return .repair
+  }
 }

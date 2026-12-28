@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import IOKit
 
 struct Problem: LocalizedError {
   let message: String
@@ -14,25 +15,26 @@ func describe(_ m: CGDisplayMode) -> Mode {
 enum Screens {
   typealias Record = [String: Any]
   static func signals() throws -> [String: Signal] {
-    let task = Process()
-    let pipe = Pipe()
-    task.executableURL = URL(fileURLWithPath: "/usr/sbin/ioreg")
-    task.arguments = ["-arw0", "-d1", "-c", "IOMobileFramebufferShim"]
-    task.standardOutput = pipe
-    try task.run()
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    task.waitUntilExit()
-    guard task.terminationStatus == 0,
-      let list = try PropertyListSerialization.propertyList(from: data, format: nil) as? [Record]
-    else {
-      throw Problem("读不到实际输出信号，已停止。")
-    }
+    try autoreleasepool { try readOutputModes() }
+  }
+  // Avoid asking a subprocess to serialize all framebuffer properties.
+  private static func readOutputModes() throws -> [String: Signal] {
+    var iterator: io_iterator_t = 0
+    guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOMobileFramebufferShim"),
+      &iterator) == KERN_SUCCESS else { throw Problem("无法枚举输出设备。") }
+    defer { IOObjectRelease(iterator) }
     var result = [String: Signal]()
-    for d in list {
-      guard let attrs = d["DisplayAttributes"] as? Record,
+    while true {
+      let entry = IOIteratorNext(iterator)
+      guard entry != IO_OBJECT_NULL else { break }
+      defer { IOObjectRelease(entry) }
+      func value(_ key: String) -> Any? {
+        IORegistryEntryCreateCFProperty(entry, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+      }
+      guard let attrs = value("DisplayAttributes") as? Record,
         let product = attrs["ProductAttributes"] as? Record,
         let v = product["LegacyManufacturerID"] as? UInt32, let p = product["ProductID"] as? UInt32,
-        let active = d["DPTimingModeId"] as? Int, let timings = d["TimingElements"] as? [Record],
+        let active = value("DPTimingModeId") as? Int, let timings = value("TimingElements") as? [Record],
         let t = timings.first(where: { $0["ID"] as? Int == active }),
         t["IsVirtual"] as? Bool == false, t["IsInterlaced"] as? Bool == false,
         let hor = t["HorizontalAttributes"] as? Record,
@@ -41,10 +43,14 @@ enum Screens {
         let raw = vert["SyncRate"] as? Double,
         w > 0, h > 0, raw > 0
       else { continue }
+      guard value("DPTimingModeId") as? Int == active else {
+        throw Problem("显示器信号正在改变。")
+      }
       let key = "\(v).\(p)"
       guard result[key] == nil else { throw Problem("检测到同型号的多个输出，已停止。") }
       result[key] = Signal(w: w, h: h, hz: raw / 65536.0)
     }
+    guard IOIteratorIsValid(iterator) != 0 else { throw Problem("显示器连接正在改变。") }
     return result
   }
   static func allModes(_ id: UInt32) throws -> [CGDisplayMode] {

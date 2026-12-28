@@ -144,3 +144,15 @@ func show(_ b: Snapshot, _ v: ID) throws {
   try edge(b, v)
   logLine("已启用 CFORCE 810×1440 HiDPI @ 60 Hz，主屏保持 2560×1440 HiDPI @ 120 Hz")
 }
+
+func wakeLayout(_ b: Snapshot, _ v: ID) -> WakeLayout {
+  let q = b.secondary.id
+  let matched = Set(online()) == Set([b.primary.id, q, v])
+    && isPrimaryOK(b) && isPhysical(b) && CGDisplayIsActive(q) != 0
+    && CGDisplayVendorNumber(v) == 0x5a53 && CGDisplayModelNumber(v) == 0x0810
+    && CGDisplayIsActive(v) != 0 && CGDisplayIsMain(v) == 0 && CGDisplayRotation(v) == 0
+  return WakeLayout(
+    sameDevices: matched, originalModes: current(q) == b.secondary.mode && sourceOK(current(v)),
+    unmirrored: CGDisplayIsInMirrorSet(q) == 0 && CGDisplayIsInMirrorSet(v) == 0,
+    panel: CGDisplayBounds(q), source: CGDisplayBounds(v))
+}
