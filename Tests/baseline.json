@@ -1,0 +1,53 @@
+{
+  "catalog": "synthetic-test-catalog",
+  "primary": {
+    "angle": 0,
+    "fixed": true,
+    "id": 41,
+    "main": true,
+    "mirrored": false,
+    "mode": {
+      "h": 1440,
+      "hz": 120,
+      "id": 81,
+      "ph": 2880,
+      "pw": 5120,
+      "usable": true,
+      "w": 2560
+    },
+    "p": 12300,
+    "signal": {
+      "h": 2160,
+      "hz": 120,
+      "w": 3840
+    },
+    "v": 25001,
+    "x": 0,
+    "y": 0
+  },
+  "secondary": {
+    "angle": 270,
+    "fixed": true,
+    "id": 42,
+    "main": false,
+    "mirrored": false,
+    "mode": {
+      "h": 1440,
+      "hz": 60,
+      "id": 82,
+      "ph": 1440,
+      "pw": 900,
+      "usable": true,
+      "w": 900
+    },
+    "p": 53268,
+    "signal": {
+      "h": 900,
+      "hz": 60,
+      "w": 1440
+    },
+    "v": 12434,
+    "x": 2560,
+    "y": 0
+  }
+}
