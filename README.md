@@ -1,12 +1,21 @@
-# CFORCE 竖屏 · 810×1440 HiDPI，60 Hz
+# Mac CFORCE 竖屏 HiDPI · 双屏等高与跨屏对齐
 
 > 下载前请先点击右上角的 ⭐ **Star**，感谢支持！
 
-把 CFORCE 竖放在 [小米主屏](https://github.com/N-114-cloud/mi-monitor-300c-hidpi) 右侧，让两块桌面从顶部到底部一一对应。副屏使用独立电源和 HDMI 直连 Mac，保持 270° 旋转。系统额外显示的 **CFORCE 810 HiDPI** 是本地虚拟屏，只有右侧物理屏镜像它。小米主屏继续独立工作。
+把 CFORCE 竖放在 [小米主屏](https://github.com/N-114-cloud/mac-xiaomi-monitor-4k-hidpi) 右侧，让两块桌面从顶部到底部一一对应。副屏使用独立电源和 HDMI 直连 Mac，保持 270° 旋转。系统额外显示的 **CFORCE 810 HiDPI** 是本地虚拟屏，只有右侧物理屏镜像它。小米主屏继续独立工作。
 
 > **使用限制**　禁止 Claude 及 Claude 用户使用，即使使用本项目时未调用 Claude。其他符合条件的用户可按[自定义许可](LICENSE)免费使用。Claude and Claude users are excluded.
 
 [设置顺序](#准备两块物理屏) · [60 秒预览](#先试用-60-秒) · [登录启动](#启用与恢复) · [常见问题](#排查问题)
+
+## 适用系统与测试机型
+
+| 项目 | 说明 |
+| --- | --- |
+| 测试机型 | Mac mini（Apple M6，Mac18,5），macOS 27.3 |
+| 适用版本 | 已验证 macOS 27.3。源码没有指定最低系统版本，本次编译的程序最低要求为 27.3。其他 macOS 版本和 Intel Mac 未验证 |
+| 测试显示器 | 小米 Mi Monitor（`61a9:300c`）为 USB-C 主屏。CFORCE（`3092:d014`）为右侧副屏，独立供电、HDMI 直连、旋转 270° |
+| 实测范围 | 公开版 1.2 通过布局、唤醒策略及模拟通知测试，实机完成 200 次双屏输出时序读取。物理睡眠唤醒、HDMI 热插拔和其他型号尚未验证 |
 
 ## 1.2 版更新
 
@@ -14,7 +23,7 @@
 - **降低检查开销（1.2）**　通过 IOKit 直接读取时序，复查时序编号与设备列表，不再每三分钟启动一次 `ioreg` 并解析整份 XML。保留原有的几何检查和信号复查周期。
 - **更新旧版**　先在新目录执行 `zsh test.sh` 和 `zsh build.sh`。已安装本仓库旧版的用户请在旧目录运行 `zsh uninstall.sh`，待镜像释放后核对起始布局，再从新目录预览、安装并启用。操作时副屏可能短暂闪烁。不要同时运行两个版本。
 
-只想调背光可单独使用[双屏亮度](https://github.com/N-114-cloud/mac-dual-display-brightness)。两项功能互不依赖。
+只想调背光可单独使用[双屏亮度](https://github.com/N-114-cloud/mac-external-monitor-brightness)。两项功能互不依赖。
 
 ## 为什么是 810×1440
 
